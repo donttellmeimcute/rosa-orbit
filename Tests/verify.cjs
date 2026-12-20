@@ -22,3 +22,15 @@ for(const sat of all) {
  count++;
 }
 console.log(count,'SGP4 solutions OK');
+// Reference states calculated with Python sgp4 (Vallado, WGS72) 40 min after epoch.
+const refs=JSON.parse(fs.readFileSync('Tests/reference.json'));
+const sample=JSON.parse(fs.readFileSync('Resources/seed.json'));
+for (const [id,t,p,v] of refs) {
+ const el=sample.find(x=>x.NORAD_CAT_ID===id);
+ context.input=el;context.time=t;
+ const state=vm.runInContext("satellite.propagate(satellite.json2satrec(input),new Date(time*1000))",context);
+ const delta=(a,b)=>Math.hypot(...['x','y','z'].map((k,i)=>a[k]-b[i]));
+ console.log(id,delta(state.position,p)*1000,'m');
+ assert.ok(delta(state.position,p)<0.020);
+ assert.ok(delta(state.velocity,v)<0.000025);
+}

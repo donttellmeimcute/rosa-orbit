@@ -35,6 +35,17 @@ actor Feed {
               let rows = try? JSONDecoder().decode([T].self,from:data), !rows.isEmpty else {return nil}
         return rows
     }
+    func knownExtras() -> [Int:Orbit] {
+        var known = [Int:Orbit]()
+        if let terra = read(Orbit.self,Bundle.main.url(forResource:"seed",withExtension:"json"))?.first(where:{$0.id == 25994}) {
+            known[25994] = terra
+        }
+        let files = (try? FileManager.default.contentsOfDirectory(at:root,includingPropertiesForKeys:nil)) ?? []
+        for file in files where file.lastPathComponent.hasPrefix("orbit-cat-") && file.pathExtension == "json" {
+            if let value = read(Orbit.self,file)?.first {known[value.id] = value}
+        }
+        return known
+    }
     func cached<T:Decodable>(_ kind:T.Type, key:String) -> [T] {
         read(kind,local(key)) ?? read(kind,Bundle.main.url(forResource:key,withExtension:"json")) ?? []
     }
@@ -191,7 +202,7 @@ actor Feed {
         defer {busy = false}
         if catalog.isEmpty {
             let seed = await feed.cached(Orbit.self,key:"seed")
-            if let terra = seed.first(where:{$0.id == 25994}) {extras[25994] = terra}
+            extras = await feed.knownExtras()
             install(seed)
             index(await feed.cached(Channel.self,key:"links"))
         }

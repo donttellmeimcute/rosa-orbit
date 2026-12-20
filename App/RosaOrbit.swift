@@ -78,11 +78,25 @@ struct Observatory: View {
         }
         .task(id:phase) {
             guard phase == .active else {return}
+            #if targetEnvironment(simulator)
             if ProcessInfo.processInfo.arguments.contains("--simulator-preview") {
                 t.setSite(Site(lat:19.43,lon:-99.13,metres:2240))
             }
+            #endif
             await t.load()
         }
+        #if targetEnvironment(simulator)
+        .task {
+            guard ProcessInfo.processInfo.arguments.contains("--simulator-preview") else {return}
+            for _ in 0..<24 {
+                if let fix = t.fix, fix.km.isFinite, t.forecast?.path.count == 97, !t.links.isEmpty {
+                    try? Data("ready".utf8).write(to:URL.documentsDirectory.appendingPathComponent("smoke.txt"))
+                    return
+                }
+                try? await Task.sleep(for:.milliseconds(500))
+            }
+        }
+        #endif
         .task(id:phase == .active) {
             guard phase == .active else {return}
             while !Task.isCancelled {
