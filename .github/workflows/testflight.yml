@@ -1,0 +1,66 @@
+name: TestFlight
+on:
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: orbit-upload
+  cancel-in-progress: false
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/main' && github.repository == 'donttellmeimcute/rosa-orbit' && github.actor == 'donttellmeimcute'
+    runs-on: macos-26
+    timeout-minutes: 20
+    environment: testflight
+    steps:
+      - name: Download verified iPhone archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17350357963/zip" > package.zip
+          echo "b155ee98e188ad0d6bbda418000c66c25da1fc678e4ae6aa42922b59356a3c14  package.zip" | shasum -a 256 -c -
+          unzip -q package.zip RosaOrbit-unsigned.zip
+          ditto -x -k RosaOrbit-unsigned.zip .
+          APP=RosaOrbit.xcarchive/Products/Applications/RosaOrbit.app
+          test "$(plutil -extract CFBundleIdentifier raw -o - "$APP/Info.plist")" = "com.donttellmeimcute.rosaorbit"
+          test "$(plutil -extract CFBundleVersion raw -o - "$APP/Info.plist")" = "4"
+          test -x "$APP/RosaOrbit"
+          XCODE=/Applications/Xcode_26.3.app
+          if [[ ! -d "$XCODE" ]]; then XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); fi
+          echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Cloud sign and upload to App Store Connect
+        env:
+          ORBIT_ASC: ${{ secrets.ORBIT_ASC }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          python3 -I - <<'PY'
+          import json, os, plistlib, re, subprocess, tempfile, uuid
+          from pathlib import Path
+          raw = os.environ.pop('ORBIT_ASC', '')
+          if not raw:
+              raise SystemExit("Missing temporary TestFlight credential")
+          data = json.loads(raw)
+          kid = data['kid']
+          issuer = str(uuid.UUID(data['issuer']))
+          team = data['team']
+          if not all(re.fullmatch('[A-Z0-9]{10}',x) for x in (team,kid)):
+              raise SystemExit('Invalid Apple configuration')
+          for value in (kid, issuer, team, *data['key'].splitlines()):
+              if value: print('::add-mask::'+value,flush=True)
+          with tempfile.TemporaryDirectory() as folder:
+              key = Path(folder) / ('AuthKey_'+kid+'.p8')
+              key.touch(mode=0o600)
+              key.write_text(data['key'])
+              options = Path(folder) / 'export.plist'
+              options.write_bytes(plistlib.dumps(dict(method='app-store-connect',
+                  destination='upload',teamID=team,signingStyle='automatic',
+                  manageAppVersionAndBuildNumber=False,uploadSymbols=True)))
+              result = subprocess.run(['xcodebuild','-exportArchive','-archivePath','RosaOrbit.xcarchive',
+                  '-exportOptionsPlist',str(options),'-exportPath',folder+'/out','-allowProvisioningUpdates',
+                  '-authenticationKeyPath',str(key),'-authenticationKeyID',kid,'-authenticationKeyIssuerID',issuer])
+              raise SystemExit(result.returncode)
+          PY
