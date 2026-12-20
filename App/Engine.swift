@@ -73,7 +73,7 @@ actor Feed {
     }
 }
 
-@MainActor final class Tracker: NSObject, ObservableObject, CLLocationManagerDelegate {
+@MainActor final class Tracker: NSObject, ObservableObject, @preconcurrency CLLocationManagerDelegate {
     @Published var catalog = [Orbit]()
     @Published var radios = [Int:[Channel]]()
     @Published var chosen: Orbit?

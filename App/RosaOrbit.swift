@@ -62,8 +62,8 @@ struct Observatory: View {
             .background(Color.space.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement:.topBarLeading) {
-                    HStack {Image(systemName:"globe.americas.fill").foregroundStyle(Color.signal);Text("Rosa Orbit").bold()}
+                ToolbarItem(placement:.principal) {
+                    HStack {Image(systemName:"globe.americas.fill").foregroundStyle(Color.signal);Text("Rosa Orbit").bold().fixedSize()}
                 }
                 ToolbarItemGroup(placement:.topBarTrailing) {
                     if t.busy {ProgressView().controlSize(.small)}
@@ -80,6 +80,9 @@ struct Observatory: View {
             guard phase == .active else {return}
             #if targetEnvironment(simulator)
             if ProcessInfo.processInfo.arguments.contains("--simulator-preview") {
+                if let n = ProcessInfo.processInfo.arguments.first(where:{$0.hasPrefix("--page=")})?.last?.wholeNumberValue {
+                    page = n
+                }
                 t.setSite(Site(lat:19.43,lon:-99.13,metres:2240))
             }
             #endif
