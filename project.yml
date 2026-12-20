@@ -1,0 +1,42 @@
+name: RosaOrbit
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: es
+targets:
+  RosaOrbit:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Resources
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.donttellmeimcute.rosaorbit
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGN_STYLE: Automatic
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Rosa Orbit
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Tu posición permite calcular la dirección y los pases de los satélites y alinear el apuntador al norte.
+        INFOPLIST_KEY_NSCameraUsageDescription: La vista AR superpone la posición calculada del satélite a la cámara trasera sin guardar imágenes.
+        INFOPLIST_KEY_NSMotionUsageDescription: El giroscopio y la brújula miden la orientación del iPhone para guiar el apuntado.
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+schemes:
+  RosaOrbit:
+    build:
+      targets:
+        RosaOrbit: all
+    archive:
+      config: Release

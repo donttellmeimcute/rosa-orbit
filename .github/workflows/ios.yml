@@ -6,15 +6,68 @@ on:
 permissions:
   contents: read
 jobs:
-  check:
+  build:
     runs-on: macos-26
-    timeout-minutes: 6
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - run: |
+      - name: Preparar Xcode 26
+        id: xcode
+        run: |
+          set -euo pipefail
+          XCODE=/Applications/Xcode_26.3.app
+          if [[ ! -d "$XCODE" ]]; then
+            XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          fi
+          test -d "$XCODE"
+          echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
+          echo "developer_dir=$XCODE/Contents/Developer" >> "$GITHUB_OUTPUT"
+          curl -fsSL --retry 3 --max-time 30 \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip \
+            -o "$RUNNER_TEMP/xcodegen.zip"
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          xcrun swift Tools/Icon.swift
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+      - name: Iniciar el simulador mientras se compila
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for osname,devs in sorted(json.load(sys.stdin)["devices"].items()) if "iOS" in osname and int(osname.split("iOS-")[1].split("-")[0]) >= 17 for d in devs if d["name"].startswith("iPhone")))')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+      - name: Test SGP4, horizon crossings, catalog and radio
+        run: |
           set -euo pipefail
           xcrun swiftc App/Domain.swift Tests/Check.swift -o "$RUNNER_TEMP/check"
           "$RUNNER_TEMP/check" Resources/seed.json Resources/links.json
           node Tests/verify.cjs
+      - name: Archive for iPhone
+        run: |
+          set -euo pipefail
+          xcodebuild -quiet -project RosaOrbit.xcodeproj -scheme RosaOrbit -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/RosaOrbit.xcarchive" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO archive
+          APP="$RUNNER_TEMP/RosaOrbit.xcarchive/Products/Applications/RosaOrbit.app"
+          for file in RosaOrbit sgp4.txt orbit.txt seed.json links.json PrivacyInfo.xcprivacy 20580.mesh 25544.mesh 27424.mesh 39084.mesh 25994.mesh; do test -s "$APP/$file"; done
+          for key in NSLocationWhenInUseUsageDescription NSCameraUsageDescription NSMotionUsageDescription; do plutil -extract "$key" raw -o - "$APP/Info.plist"; done
+          ditto -c -k --keepParent "$RUNNER_TEMP/RosaOrbit.xcarchive" RosaOrbit-unsigned.zip
+      - name: Launch on iPhone
+        run: |
+          set -euo pipefail
+          xcodebuild -quiet -project RosaOrbit.xcodeproj -scheme RosaOrbit -configuration Debug -derivedDataPath "$RUNNER_TEMP/SimBuild" \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/SimBuild/Build/Products/Debug-iphonesimulator/RosaOrbit.app"
+          PID=$(xcrun simctl launch "$UDID" com.donttellmeimcute.rosaorbit --simulator-preview | awk '{print $NF}')
+          sleep 12
+          kill -0 "$PID"
+          xcrun simctl io "$UDID" screenshot RosaOrbit.png
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: RosaOrbit-iPhone
+          path: |
+            RosaOrbit-unsigned.zip
+            RosaOrbit.png
+          retention-days: 5
