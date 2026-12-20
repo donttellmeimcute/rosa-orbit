@@ -91,6 +91,8 @@ struct Station: View {
                 Section("Datos") {
                     Button(t.busy ? "Actualizando…" : "Actualizar catálogos") {Task {await t.load()}}.disabled(t.busy)
                     Text("Los cálculos se hacen en el teléfono. Las consultas de órbitas y frecuencias no envían coordenadas. El mapa usa Apple Maps. La cámara no guarda imágenes.").font(.footnote)
+                    Link("Política de privacidad",destination:URL(string:"https://github.com/donttellmeimcute/rosa-orbit/blob/main/PRIVACY.md")!)
+                    Link("Soporte",destination:URL(string:"https://github.com/donttellmeimcute/rosa-orbit/blob/main/SUPPORT.md")!)
                     Link("CelesTrak · elementos GP",destination:URL(string:"https://celestrak.org/NORAD/elements/")!)
                     Link("SatNOGS DB · colaboradores",destination:URL(string:"https://db.satnogs.org/about/")!)
                     Link("Frecuencias · CC BY-SA 4.0",destination:URL(string:"https://creativecommons.org/licenses/by-sa/4.0/")!)

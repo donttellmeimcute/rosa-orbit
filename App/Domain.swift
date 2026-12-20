@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 struct Site: Codable, Equatable {
     let lat, lon, metres: Double
@@ -117,7 +120,7 @@ struct PointerGuide {
             distance = min(78,radius)
         } else if let p = marker {
             let r = hypot(p.x,p.y)
-            if r > 1 {angle = atan2(p.x,-p.y) * 180 / .pi}
+            if r > 1 {angle = atan2(Double(p.x),-Double(p.y)) * 180 / .pi}
             if r > 115 {
                 distance = min(radius,r-52)
             } else {
@@ -126,7 +129,7 @@ struct PointerGuide {
             }
         }
         let radians = angle * .pi / 180
-        arrowOffset = CGPoint(x:sin(radians)*distance,y:-cos(radians)*distance)
+        arrowOffset = CGPoint(x:CGFloat(sin(radians))*distance,y:-CGFloat(cos(radians))*distance)
         arrowAngle = angle + (inward ? 180 : 0)
     }
 }

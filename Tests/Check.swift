@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 @main enum Check {
     static func main() throws {
         let args = CommandLine.arguments
@@ -27,9 +30,9 @@ import Foundation
             let fallback = guide(5,nil,west)!
             precondition(!fallback.usingCamera && fallback.arrowOffset.x < 0)
             precondition(guide(9,invalid,east)!.arrowOffset.x > 0)
-            let lock = guide(10,centered,nil,.zero)!
+            let lock = guide(10,centered,nil,CGPoint(x:0,y:0))!
             precondition(lock.aligned && lock.arrowOffset.y < 0 && lock.marker == nil)
-            let hidden = guide(-10,centered,nil,.zero)!
+            let hidden = guide(-10,centered,nil,CGPoint(x:0,y:0))!
             precondition(hidden.belowHorizon && !hidden.aligned && hidden.arrowOffset.y < 0)
             let back = guide(2,rear,west)!
             precondition(!back.aligned && back.arrowOffset.x > 0 && back.marker == nil)
@@ -44,7 +47,7 @@ import Foundation
                     let result = guide(el,ray,nil)!
                     let p = result.arrowOffset
                     precondition(hypot(p.x,p.y) >= 60 && abs(p.x)+30 < size.width/2 && abs(p.y)+30 < size.height/2)
-                    precondition(p.x*ray.right - p.y*ray.up > 0 && result.belowHorizon == (el < 0))
+                    precondition(Double(p.x)*ray.right - Double(p.y)*ray.up > 0 && result.belowHorizon == (el < 0))
                 }
             }
         }
