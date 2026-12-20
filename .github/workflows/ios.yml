@@ -73,6 +73,12 @@ jobs:
             kill -0 "$PID"
             xcrun simctl io "$UDID" screenshot "RosaOrbit-$page.png"
           done
+          for mode in horizon motion projected; do
+            PID=$(xcrun simctl launch --terminate-running-process "$UDID" com.donttellmeimcute.rosaorbit --simulator-preview --aim="$mode" | awk '{print $NF}')
+            sleep 5
+            kill -0 "$PID"
+            xcrun simctl io "$UDID" screenshot "RosaOrbit-aim-$mode.png"
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: RosaOrbit-iPhone

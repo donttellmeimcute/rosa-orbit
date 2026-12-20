@@ -75,3 +75,58 @@ struct Aim {
         return SIMD3(cos(a)*cos(e), -sin(a)*cos(e), sin(e))
     }
 }
+
+// One guide for camera and gyro modes. Screen coordinates are relative to the
+// reticle. A projected satellite is a second cue and never replaces the arrow.
+struct PointerGuide {
+    let aim: Aim
+    let usingCamera: Bool
+    let belowHorizon: Bool
+    let arrowOffset: CGPoint
+    let arrowAngle: Double
+    let marker: CGPoint?
+    var aligned: Bool { !belowHorizon && aim.error <= 3 }
+
+    init?(elevation: Double, camera: Aim?, motion: Aim?, projection: CGPoint?, size: CGSize) {
+        func valid(_ a: Aim?) -> Aim? {
+            guard let a, a.right.isFinite, a.up.isFinite, a.forward.isFinite,
+                  (0.9...1.1).contains(a.right*a.right + a.up*a.up + a.forward*a.forward) else { return nil }
+            return a
+        }
+        let optical = valid(camera)
+        guard let a = optical ?? valid(motion), elevation.isFinite, size.width > 0, size.height > 0 else {return nil}
+        aim = a
+        usingCamera = optical != nil
+        belowHorizon = elevation < 0
+        let xLimit = max(0,size.width/2-36)
+        let yLimit = max(0,min(size.height/2-36,max(70,size.height/2-230)))
+        let radius = min(xLimit,yLimit,148)
+        let projected: CGPoint?
+        if optical != nil, a.forward > 0, let p = projection, p.x.isFinite, p.y.isFinite,
+           abs(p.x) <= xLimit, abs(p.y) <= yLimit {
+            projected = p
+        } else { projected = nil }
+        marker = elevation >= 0 && a.error > 3 ? projected : nil
+
+        // At alignment keep a stable inward arrow. Avoid spinning as the target
+        // crosses the optical axis. At the antipode either turn is valid.
+        var angle = a.error <= 3 ? 0 : a.arrow
+        var distance = radius
+        let inward = a.error <= 3
+        if inward {
+            distance = min(78,radius)
+        } else if let p = marker {
+            let r = hypot(p.x,p.y)
+            if r > 1 {angle = atan2(p.x,-p.y) * 180 / .pi}
+            if r > 115 {
+                distance = min(radius,r-52)
+            } else {
+                // Guide from behind the reticle so the tip still points toward the target.
+                distance = -min(radius,82)
+            }
+        }
+        let radians = angle * .pi / 180
+        arrowOffset = CGPoint(x:sin(radians)*distance,y:-cos(radians)*distance)
+        arrowAngle = angle + (inward ? 180 : 0)
+    }
+}

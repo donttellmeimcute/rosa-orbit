@@ -83,6 +83,7 @@ struct Observatory: View {
                 if let n = ProcessInfo.processInfo.arguments.first(where:{$0.hasPrefix("--page=")})?.last?.wholeNumberValue {
                     page = n
                 }
+                if ProcessInfo.processInfo.arguments.contains(where:{$0.hasPrefix("--aim=")}) { pointer = true }
                 t.setSite(Site(lat:19.43,lon:-99.13,metres:2240))
             }
             #endif
